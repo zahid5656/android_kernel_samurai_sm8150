@@ -1,0 +1,51 @@
+name: Samurai Kernel Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_branch:
+        description: 'Kernel branch to build'
+        required: false
+        default: '15-ksunext-susfs-debug'
+  push:
+    branches:
+      - 15-ksunext-susfs-debug
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.kernel_branch || '15-ksunext-susfs-debug' }}
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang llvm lld make git zip ccache flex bison bc cpio libssl-dev libelf-dev python3 binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
+
+      - name: Setup ccache
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-ccache-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-
+
+      - name: Build kernel
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: samurai-kernel
+          path: |
+            out/Image.gz-dtb
+            out/dtbo.img
+            out/build.log
+            out/kernel.config
+            out/samurai-auto.config
+            out/SHA256SUMS
